@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>UNO 毫不留情 - 终极完美版</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body { background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%); font-family: 'Segoe UI', 'Poppins', sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .game-container { max-width: 1400px; width: 100%; background: rgba(0,0,0,0.4); border-radius: 64px; padding: 20px; backdrop-filter: blur(3px); box-shadow: 0 20px 35px rgba(0,0,0,0.5); }
+        .ai-panel { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }
+        .ai-card { background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); border-radius: 48px; padding: 12px 20px; flex: 1; min-width: 180px; color: white; text-shadow: 1px 1px 0 black; border: 2px solid gold; box-shadow: 0 5px 15px rgba(0,0,0,0.4); transition: 0.2s; }
+        .ai-card.active-turn { border: 4px solid #ffd966; background: rgba(0,0,0,0.8); box-shadow: 0 0 15px #ffcc44; }
+        .ai-name { font-size: 1.5rem; font-weight: bold; display: flex; justify-content: space-between; border-bottom: 2px solid rgba(255,255,255,0.3); margin-bottom: 8px; }
+        .ai-hand-count { font-size: 2rem; font-weight: bold; background: #222; display: inline-block; padding: 0 15px; border-radius: 40px; }
+        .ai-uno-warning { color: #ff7777; font-size: 0.9rem; font-style: italic; }
+        .center-area { background: #2c2c2c; border-radius: 70px; padding: 20px; margin: 20px 0; display: flex; justify-content: center; gap: 50px; flex-wrap: wrap; align-items: center; box-shadow: inset 0 0 10px #00000055, 0 10px 20px black; }
+        .discard-pile { text-align: center; }
+        .discard-card { width: 120px; height: 180px; background: white; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 2rem; box-shadow: 5px 8px 12px black; transition: 0.1s; position: relative; cursor: pointer; }
+        @keyframes pulse { 0% { transform: scale(1); box-shadow: 5px 8px 12px black; } 50% { transform: scale(1.02); box-shadow: 0 0 15px gold; } 100% { transform: scale(1); box-shadow: 5px 8px 12px black; } }
+        .draw-pile:active { transform: scale(0.97); animation: none; }
+        .draw-pile { background: #3a2a1f; width: 120px; height: 180px; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex-direction: column; color: gold; font-weight: bold; box-shadow: 5px 8px 12px black; cursor: pointer; background-image: radial-gradient(circle at 30% 35%, #5e3e1f 2%, transparent 2.5%); background-size: 20px 20px; transition: 0.1s; text-align: center; animation: pulse 1.5s infinite; }
+        .game-log { background: #000000aa; border-radius: 28px; padding: 8px 15px; color: #eee; font-size: 0.9rem; max-height: 90px; overflow-y: auto; margin-bottom: 20px; font-family: monospace; }
+        .player-hand { background: rgba(0,0,0,0.5); border-radius: 50px; padding: 20px; margin-top: 10px; overflow-x: auto; white-space: nowrap; display: flex; gap: 12px; min-height: 210px; align-items: center; }
+        .card { width: 120px; height: 180px; background: white; border-radius: 14px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; font-size: 1.8rem; box-shadow: 3px 5px 8px black; transition: 0.1s ease; cursor: pointer; position: relative; flex-shrink: 0; }
+        .card:hover { transform: translateY(-12px); box-shadow: 0 12px 18px black; }
+        .card.disabled { opacity: 0.5; filter: grayscale(0.2); cursor: not-allowed; transform: none; }
+        .red { background: #e34234; color: white; border-bottom: 8px solid #8b1a1a; }
+        .blue { background: #3b7bc9; color: white; border-bottom: 8px solid #1f4e8c; }
+        .green { background: #3da33d; color: white; border-bottom: 8px solid #1f6a1f; }
+        .yellow { background: #f4c542; color: #2c2c2c; border-bottom: 8px solid #b97f10; }
+        .wild { background: #2c2c2c; color: gold; background: linear-gradient(145deg, #2a2a2a, #111); border: 2px solid gold; }
+        .card-symbol { font-size: 2.4rem; }
+        .card-sub { font-size: 0.9rem; }
+        button { background: #ffac33; border: none; padding: 12px 28px; border-radius: 40px; font-weight: bold; font-size: 1rem; cursor: pointer; margin: 8px; transition: 0.1s; box-shadow: 0 3px 5px black; }
+        button:active { transform: scale(0.96); }
+        .uno-btn { background: #bb2e2e; color: white; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: #1e2a2a; border-radius: 48px; padding: 30px; text-align: center; color: white; border: 3px solid gold; min-width: 300px; }
+        .color-option { display: inline-block; width: 80px; margin: 12px; padding: 14px 0; border-radius: 40px; font-weight: bold; cursor: pointer; text-align: center; }
+        .color-option:active { transform: scale(0.94);}
+        .player-select-btn { display: block; width: 100%; margin: 10px 0; padding: 12px; background: #2c2c2c; border: 2px solid gold; border-radius: 30px; color: white; font-size: 1.1rem; cursor: pointer; text-align: center; }
+        .player-select-btn:hover { background: #3a3a3a; transform: scale(1.02); }
+        @media (max-width: 750px) {
+            .card { width: 90px; height: 135px; font-size: 1.2rem; }
+            .discard-card, .draw-pile { width: 90px; height: 135px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="ai-panel" id="aiPanel"></div>
+    <div class="center-area">
+        <div class="draw-pile" id="drawPileBtn">🃟<br>抽牌堆<div style="font-size:0.7rem;">点击抽1张<br>并结束回合</div><div id="deckCount" style="font-size:1rem;">0</div></div>
+        <div class="discard-pile"><div class="discard-card" id="discardCard"></div><div>弃牌堆</div></div>
+    </div>
+    <div class="game-log" id="gameLog"></div>
+<!-- 难度选择器 -->
+<div style="display: flex; justify-content: center; gap: 10px; margin-top: 10px;">
+    <select id="difficultySelect" style="background:#4a6a8a; color:white; padding:8px 20px; border-radius:40px; font-size:1rem; cursor:pointer; border:none;">
+        <option value="easy">😊 简单AI</option>
+        <option value="medium">😐 中等AI</option>
+        <option value="hard" selected>🤖 困难AI</option>
+    </select>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+    <h3 style="color:white;">👤 你的手牌</h3>
+    <div>
+	<button id="playSelectedBtn" style="background:#4caf50; color:white;">🎯 出牌</button>
+        <button id="sortHandBtn" style="background:#4a6a8a;">🃟 理牌</button>
+        <button id="unoButton" class="uno-btn">📣 喊 UNO！</button>
+        <button id="resetButton">🔄 新一局</button>
+    </div>
+</div>
+    <div class="player-hand" id="playerHandDiv"></div>
+    <div id="turnMessage" style="color:#ffde9c; text-align:center; margin-top:10px;"></div>
+</div>
+<div id="colorModal" class="modal"><div class="modal-content"><h3 id="colorModalTitle">🎨 选择颜色</h3><div><div class="color-option red" style="background:#e34234;" data-color="red">🔴 红色</div><div class="color-option blue" style="background:#3b7bc9;" data-color="blue">🔵 蓝色</div><div class="color-option green" style="background:#3da33d;" data-color="green">🟢 绿色</div><div class="color-option yellow" style="background:#f4c542; color:black;" data-color="yellow">🟡 黄色</div></div></div></div>
+<div id="exchangeModal" class="modal"><div class="modal-content"><h3>🤝 选择交换手牌的玩家</h3><div id="playerList"></div><button id="cancelExchange" style="background:#555; margin-top:15px;">随机</button></div></div>
+<div id="drawChoiceModal" class="modal">
+    <div class="modal-content">
+        <h3>✨ 抽到了可出的牌</h3>
+        <p id="drawnCardInfo" style="font-size:1.5rem; margin:20px 0;"></p>
+        <div>
+            <button id="playDrawnBtn" style="background:#4caf50; color:white; margin:10px;">🎯 打出</button>
+            <button id="keepDrawnBtn" style="background:#555; color:white; margin:10px;">💾 保留（结束回合）</button>
+        </div>
+    </div>
+</div>
+<script>
+    const COLORS = ['red', 'blue', 'green', 'yellow'];
+    const COLOR_NAMES = { red:'红', blue:'蓝', green:'绿', yellow:'黄' };
+    
+    let isAIPlaying = false;
+    let unoTimeout = null;
+    let pendingUnoCheck = false;
+    let selectedCardIndex = -1;  // 当前选中的手牌索引，-1表示未选中    
+    let waitingForDrawChoice = false;  // 是否正在等待抽牌选择
+    let drawnCardTemp = null;          // 临时存储抽到的牌
+    let drawnCardIndexTemp = -1;       // 临时存储抽到的牌索引
+    const PENALTY_VALUES = { 'draw2': 2, 'draw4': 4, 'draw6': 6, 'draw10': 10, 'reverseDraw4': 4 };
+    const PENALTY_TYPES = ['draw2', 'draw4', 'draw6', 'draw10', 'reverseDraw4'];
+    
+    class Card {
+        constructor(color, type, value = null) {
+            this.color = color;
+            this.type = type;
+            this.value = value;
+        }
+        getDisplay() {
+            if(this.type === 'number') return `${this.value}`;
+            if(this.type === 'skip') return '🚫跳过';
+            if(this.type === 'reverse') return '🔄反转';
+            if(this.type === 'draw2') return '+2';
+            if(this.type === 'wild') return '🌈变色';
+            if(this.type === 'draw4') return '+4🌈';
+            if(this.type === 'draw6') return '+6💀';
+            if(this.type === 'draw10') return '+10💀';
+            if(this.type === 'reverseDraw4') return '🔁+4';
+            if(this.type === 'colorRoulette') return '🎨轮盘';
+            if(this.type === 'discardAllRed') return '🔴同色全弃';
+            if(this.type === 'discardAllBlue') return '🔵同色全弃';
+            if(this.type === 'discardAllGreen') return '🟢同色全弃';
+            if(this.type === 'discardAllYellow') return '🟡同色全弃';
+            if(this.type === 'skipAllRed') return '🔴全员跳过';
+            if(this.type === 'skipAllBlue') return '🔵全员跳过';
+            if(this.type === 'skipAllGreen') return '🟢全员跳过';
+            if(this.type === 'skipAllYellow') return '🟡全员跳过';
+            return '?';
+        }
+        getColorName() { return this.color !== 'wild' ? COLOR_NAMES[this.color] : '万能'; }
+        getPenaltyValue() { return PENALTY_VALUES[this.type] || 0; }
+        isPenaltyCard() { return PENALTY_TYPES.includes(this.type); }
+        isSkipEveryone() { return this.type === 'skipAllRed' || this.type === 'skipAllBlue' || this.type === 'skipAllGreen' || this.type === 'skipAllYellow'; }
+        isDiscardAll() { return this.type === 'discardAllRed' || this.type === 'discardAllBlue' || this.type === 'discardAllGreen' || this.type === 'discardAllYellow'; }
+        isWild() { return this.type === 'wild' || this.type === 'draw4' || this.type === 'draw6' || this.type === 'draw10' || this.type === 'reverseDraw4' || this.type === 'colorRoulette'; }
+    }
+    
+    function buildDeck() {
+        let deck = [];
+        for(let c of COLORS) {
+            for(let num=0; num<=9; num++) {   
+	        let times = (num === 0 || num === 7) ? 1 : 2;
+                for(let i=0;i<times;i++) deck.push(new Card(c, 'number', num));
+            }
+        }
+        for(let c of COLORS) {
+            for(let i=0;i<2;i++) { deck.push(new Card(c, 'skip')); deck.push(new Card(c, 'reverse')); deck.push(new Card(c, 'draw2')); }
+        }
+        for(let i=0;i<4;i++) { deck.push(new Card('wild', 'wild')); deck.push(new Card('wild', 'draw4')); deck.push(new Card('wild', 'reverseDraw4')); }
+        for(let i=0;i<2;i++) { deck.push(new Card('wild', 'draw6')); deck.push(new Card('wild', 'draw10')); }
+        for(let i=0;i<4;i++) { deck.push(new Card('wild', 'colorRoulette')); }
+        for(let i=0;i<2;i++) { deck.push(new Card('red', 'skipAllRed')); deck.push(new Card('blue', 'skipAllBlue')); deck.push(new Card('green', 'skipAllGreen')); deck.push(new Card('yellow', 'skipAllYellow')); }
+        for(let i=0;i<2;i++) { deck.push(new Card('red', 'discardAllRed')); deck.push(new Card('blue', 'discardAllBlue')); deck.push(new Card('green', 'discardAllGreen')); deck.push(new Card('yellow', 'discardAllYellow')); }
+        for(let i=deck.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+        return deck;
+    }
+        let gameState = {
+        players: [], deck: [], discardPile: [], currentPlayerIdx: 0, direction: 1,
+        pendingDraw: 0, log: [], gameOver: false, winner: null, waitingForColor: false,
+        skipNextPlayer: false,
+        rouletteDrawing: false,
+        rouletteTargetColor: null,
+        rouletteResolve: null,
+        aiDifficulty: 'hard'
+    };
+    function addLog(msg) { gameState.log.unshift(msg); if(gameState.log.length>14) gameState.log.pop(); updateLogUI(); }
+    function updateLogUI() { const logDiv = document.getElementById('gameLog'); logDiv.innerHTML = gameState.log.slice(0,12).map(l=>`▶ ${l}`).join('<br>'); }
+    
+    function getNextAlivePlayerIndex(currentIdx, steps = 1) {
+        let idx = currentIdx;
+        let aliveCount = gameState.players.filter(p => !p.eliminated).length;
+        if(aliveCount <= 1) return idx;
+        for(let i = 0; i < steps; i++) {
+            do {
+                idx = (idx + gameState.direction + 4) % 4;
+            } while(gameState.players[idx].eliminated);
+        }
+        return idx;
+    }
+    
+    function advanceTurn() {
+        if (gameState.skipNextPlayer) {
+            gameState.currentPlayerIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 2);
+            gameState.skipNextPlayer = false;
+        } else {
+            gameState.currentPlayerIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 1);
+        }
+        selectedCardIndex = -1;  // 切换回合时清除选中
+        render();
+    }
+    
+    function render() {
+    // 如果游戏结束或不是玩家回合，关闭所有弹窗
+    	if(gameState.gameOver || gameState.currentPlayerIdx !== 0) {
+        	if(waitingForDrawChoice) {
+            		document.getElementById('drawChoiceModal').style.display = 'none';
+            		waitingForDrawChoice = false;
+            		drawnCardTemp = null;
+            		drawnCardIndexTemp = -1;
+        }
+    }	
+	if(gameState.currentPlayerIdx !== 0) {
+            selectedCardIndex = -1;  // 不是玩家回合时清除选中
+        }
+        renderAIPlayers();
+        renderPlayerHand();
+        renderDiscardAndDeck();
+        const turnMsg = document.getElementById('turnMessage');
+        if(!gameState.gameOver) {
+            let msg = '';
+            // 如果是轮盘抽牌模式，显示玩家正在被惩罚
+            if(gameState.rouletteDrawing && gameState.rouletteTargetColor) {
+                msg = `🎲 轮盘惩罚！你需要抽到 ${COLOR_NAMES[gameState.rouletteTargetColor]} 色的数字牌为止`;
+            } else {
+                msg = `⚡ ${gameState.players[gameState.currentPlayerIdx].name} 的回合`;
+            }
+            if(gameState.pendingDraw > 0) msg += ` ⚠️ 当前有 ${gameState.pendingDraw} 张惩罚！可出 ≥${gameState.pendingDraw} 的+n牌转移，否则抽 ${gameState.pendingDraw} 张牌`;
+            if(gameState.waitingForColor) msg += ` 🌈 等待选择颜色`;
+            turnMsg.innerHTML = msg;
+        } else turnMsg.innerHTML = `🏆 游戏结束! 胜者: ${gameState.winner?.name}`;
+    }
+    
+    function renderAIPlayers() {
+        const panel = document.getElementById('aiPanel');
+        panel.innerHTML = '';
+        for(let i=1;i<=3;i++) {
+            const p = gameState.players[i];
+            if(p.eliminated) { panel.innerHTML += `<div class="ai-card"><div class="ai-name">🤖 ${p.name} 💀出局</div><div class="ai-hand-count">0</div></div>`; continue; }
+            const activeClass = (!gameState.gameOver && gameState.currentPlayerIdx === i) ? 'active-turn' : '';
+            const unoWarn = (p.hand.length === 1) ? '📢 UNO!' : '';
+            panel.innerHTML += `<div class="ai-card ${activeClass}"><div class="ai-name">🤖 ${p.name}</div><div><span class="ai-hand-count">${p.hand.length}</span> 张牌</div><div class="ai-uno-warning">${unoWarn}</div></div>`;
+        }
+    }
+    
+    function renderPlayerHand() {
+        const container = document.getElementById('playerHandDiv');
+        if(!gameState.players[0] || gameState.players[0].eliminated) { container.innerHTML = '<div style="color:white;">你已出局，点击新对局</div>'; return; }
+        const hand = gameState.players[0].hand;
+        container.innerHTML = '';
+        hand.forEach((card, idx) => {
+            const canPlay = isCardPlayable(card, gameState.discardPile[gameState.discardPile.length-1], gameState.pendingDraw);
+            const div = document.createElement('div');
+            div.className = `card ${card.isWild() ? 'wild' : card.color}`;
+            if(!canPlay || gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) div.classList.add('disabled');
+            
+            // 高亮选中的牌
+            if(selectedCardIndex === idx && !div.classList.contains('disabled')) {
+                div.style.transform = 'translateY(-20px)';
+                div.style.boxShadow = '0 0 15px gold';
+            }
+            
+            div.innerHTML = `<div class="card-symbol">${card.getDisplay()}</div><div class="card-sub">${card.getColorName()}</div>`;
+            div.onclick = () => {
+                if(!canPlay || gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) return;
+                // 点击已选中的牌 → 取消选中；否则 → 选中新牌
+                if(selectedCardIndex === idx) {
+                    selectedCardIndex = -1;
+                } else {
+                    selectedCardIndex = idx;
+                }
+                renderPlayerHand();
+            };
+            container.appendChild(div);
+        });
+        
+        // 控制出牌按钮显示
+        const playBtn = document.getElementById('playSelectedBtn');
+        if(playBtn) {
+            const canPlay = selectedCardIndex !== -1 && gameState.currentPlayerIdx === 0 && !gameState.gameOver && !gameState.waitingForColor;
+            playBtn.style.display = canPlay ? 'inline-block' : 'none';
+        }
+    }
+    
+    function renderDiscardAndDeck() {
+        const top = gameState.discardPile[gameState.discardPile.length-1];
+        const discardDiv = document.getElementById('discardCard');
+        if(top) {
+            let colorClass = top.isWild() ? 'wild' : top.color;
+            discardDiv.className = `discard-card ${colorClass}`;
+            discardDiv.innerHTML = `<div style="font-size:2rem;">${top.getDisplay()}</div><div style="font-size:0.8rem;">${top.getColorName()}</div>`;
+        } else {
+            // 弃牌堆为空时显示空牌背
+            discardDiv.className = `discard-card`;
+            discardDiv.innerHTML = `<div style="font-size:2rem;">🃟</div><div style="font-size:0.8rem;">空</div>`;
+        }
+        document.getElementById('deckCount').innerText = gameState.deck.length;
+    }
+    function isCardPlayable(card, topCard, pendingDraw) {
+        if(!topCard) return true;
+        if(pendingDraw > 0) {
+            if(card.isPenaltyCard()) return card.getPenaltyValue() >= pendingDraw;
+            return false;
+        }
+        // ★ 获取顶牌的实际颜色（同色全弃牌的颜色就是它的颜色）
+        let topColor = topCard.color;
+        let cardColor = card.color;
+        
+        // 颜色匹配（双方都不是万能牌，或者同色全弃牌有具体颜色）
+        if(cardColor !== 'wild' && topColor !== 'wild' && cardColor === topColor) return true;
+        // 如果顶牌是同色全弃牌（颜色是红黄蓝绿），按普通颜色处理
+        if(topColor !== 'wild' && cardColor === topColor) return true;
+        if(card.type !== 'number' && topCard.type !== 'number' && card.type === topCard.type) return true;
+        if(card.type === 'number' && topCard.type === 'number' && card.value === topCard.value) return true;
+        if(card.isWild()) return true;
+        
+        // ★ 新增：检查是否是最后一张万能牌
+        let player = gameState.players[gameState.currentPlayerIdx];
+        if(player && player.hand.length === 1 && player.hand[0] === card && card.isWild()) {
+            addLog(`⚠️ 最后一张牌是万能牌，不能打出！必须抽牌`);
+            return false;
+        }
+        
+        return false;
+    }
+    
+    async function showColorPicker(title = "🎨 选择颜色") {
+        return new Promise((resolve) => {
+            gameState.waitingForColor = true;
+            const modal = document.getElementById('colorModal');
+            const titleEl = document.getElementById('colorModalTitle');
+            titleEl.innerText = title;
+            modal.style.display = 'flex';
+            const options = document.querySelectorAll('.color-option');
+            const handler = (e) => {
+                const color = e.currentTarget.getAttribute('data-color');
+                modal.style.display = 'none';
+                options.forEach(opt => opt.removeEventListener('click', handler));
+                gameState.waitingForColor = false;
+                resolve(color);
+            };
+            options.forEach(opt => opt.addEventListener('click', handler));
+        });
+    }
+    
+    async function showExchangePicker(currentPlayerIdx) {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('exchangeModal');
+            const playerListDiv = document.getElementById('playerList');
+            const players = gameState.players;
+            let optionsHtml = '';
+            for(let i = 0; i < players.length; i++) {
+                if(i !== currentPlayerIdx && !players[i].eliminated) {
+                    let cardCount = players[i].hand.length;
+                    let nameColor = i === 0 ? '🟢' : '🤖';
+                    optionsHtml += `<div class="player-select-btn" data-idx="${i}">${nameColor} ${players[i].name} — 手牌: ${cardCount} 张</div>`;
+                }
+            }
+            playerListDiv.innerHTML = optionsHtml;
+            const handler = (e) => {
+                const btn = e.target.closest('.player-select-btn');
+                if(!btn) return;
+                const idx = parseInt(btn.getAttribute('data-idx'));
+                modal.style.display = 'none';
+                cleanup();
+                resolve(idx);
+            };
+            const cancelHandler = () => {
+                modal.style.display = 'none';
+                cleanup();
+                resolve(null);
+            };
+            const cleanup = () => {
+                document.querySelectorAll('.player-select-btn').forEach(btn => btn.removeEventListener('click', handler));
+                document.getElementById('cancelExchange').removeEventListener('click', cancelHandler);
+            };
+            document.querySelectorAll('.player-select-btn').forEach(btn => btn.addEventListener('click', handler));
+            document.getElementById('cancelExchange').addEventListener('click', cancelHandler);
+            modal.style.display = 'flex';
+        });
+    }
+    
+    async function executePenaltyDraw(targetIdx, drawCount) {
+        const target = gameState.players[targetIdx];
+        if(target.eliminated) return;
+        addLog(`⚠️ ${target.name} 需要抽取 ${drawCount} 张惩罚牌！`);
+        for(let i=0;i<drawCount;i++) {
+            if(gameState.deck.length===0) reshuffleDiscard();
+            target.hand.push(gameState.deck.pop());
+        }
+        addLog(`${target.name} 抽取了 ${drawCount} 张牌！`);
+        if(target.hand.length >= 25) {
+            await eliminatePlayer(target);
+            // ★ 淘汰后不需要额外调用 advanceTurn，让调用方处理
+        }
+    }
+    async function executeColorRoulette(targetIdx) {
+        const target = gameState.players[targetIdx];
+        if(target.eliminated) return;
+        let selectedColor;
+        if(targetIdx === 0) {
+            selectedColor = await showColorPicker("🎲 轮盘惩罚: 选择一种颜色，抽到为止");
+            addLog(`你选择了 ${COLOR_NAMES[selectedColor]}，开始抽牌直到抽到该色`);
+            gameState.rouletteTargetColor = selectedColor;
+            gameState.rouletteDrawing = true;
+            render();
+            await new Promise((resolve) => {
+                gameState.rouletteResolve = resolve;
+            });
+        } else {
+            selectedColor = COLORS[Math.floor(Math.random()*4)];
+            addLog(`${target.name} 选择了 ${COLOR_NAMES[selectedColor]}，开始抽牌直到抽到该色`);
+            gameState.rouletteTargetColor = selectedColor;
+            gameState.rouletteDrawing = true;
+            render();
+            await aiRouletteDraw(target, selectedColor);
+        }
+        gameState.rouletteDrawing = false;
+        gameState.rouletteTargetColor = null;
+        let topCard = gameState.discardPile[gameState.discardPile.length-1];
+        if(topCard && topCard.isWild) { 
+            topCard.color = selectedColor; 
+            addLog(`🎨 轮盘结束，当前出牌颜色变为 ${COLOR_NAMES[selectedColor]}`);
+        }
+        if(target.hand.length >= 25) await eliminatePlayer(target);
+	}
+        // 不需要额外 advanceTurn，因为 aiRouletteDraw 和 playerDraw 中已经处理了    
+    async function aiRouletteDraw(target, targetColor) {
+        while(true) {
+            await new Promise(r => setTimeout(r, 500));
+            if(gameState.deck.length===0) reshuffleDiscard();
+            let drawn = gameState.deck.pop();
+            target.hand.push(drawn);
+            addLog(`🎲 ${target.name} 抽到了: ${drawn.getDisplay()} (${drawn.getColorName()})`);
+            
+            if(target.hand.length >= 25) {
+                addLog(`⚠️ ${target.name} 手牌已达${target.hand.length}张，被淘汰！`);
+                await eliminatePlayer(target);
+                // ★ 淘汰后轮盘结束，不再继续抽牌
+                break;
+            }
+            
+            render();
+            
+            if(drawn.color === targetColor && drawn.type === 'number') {
+                addLog(`✅ ${target.name} 抽到了${COLOR_NAMES[targetColor]}色的数字牌${drawn.value}！轮盘结束`);
+                break;
+            } else {
+                addLog(`🎲 不是目标颜色数字牌，继续抽...`);
+            }
+        }
+        gameState.rouletteDrawing = false;
+        gameState.rouletteTargetColor = null;
+        // ★ 淘汰后或正常结束后，轮到下家
+        advanceTurn();
+        render();
+    }
+    async function eliminatePlayer(player) {
+        if(player.eliminated) return;
+        player.eliminated = true;
+        player.hand = [];
+        addLog(`💀 淘汰！${player.name} 手牌≥25张，惨遭淘汰！`);
+        let activeCount = gameState.players.filter(p=>!p.eliminated).length;
+        if(activeCount === 1) {
+            let winner = gameState.players.find(p=>!p.eliminated);
+            gameState.gameOver = true;
+            gameState.winner = winner;
+            addLog(`🏆 ${winner.name} 获得最终胜利!`);
+            render();
+        }
+        // ★ 不要在这里调用 advanceTurn，让调用方处理
+    }
+    
+    async function playCard(playerIdx, cardIdx, chosenColor=null) {
+        if(gameState.waitingForColor) return;
+        let player = gameState.players[playerIdx];
+        let card = player.hand[cardIdx];
+        let top = gameState.discardPile[gameState.discardPile.length-1];
+        if(!isCardPlayable(card, top, gameState.pendingDraw)) return;
+        
+        player.hand.splice(cardIdx,1);
+        gameState.discardPile.push(card);
+        addLog(`${player.name} 打出 ${card.getDisplay()}`);
+        
+        if(card.isWild() && card.type !== 'colorRoulette') {
+            let finalColor;
+            if(playerIdx === 0 && !chosenColor) {
+                finalColor = await showColorPicker("选择颜色");
+                card.color = finalColor;
+                addLog(`${player.name} 选择 ${COLOR_NAMES[finalColor]}`);
+            } else if(playerIdx !== 0) {
+                finalColor = COLORS[Math.floor(Math.random()*4)];
+                card.color = finalColor;
+                addLog(`🤖 ${player.name} 选择 ${COLOR_NAMES[finalColor]}`);
+            }
+            let topCard = gameState.discardPile[gameState.discardPile.length-1];
+            if(topCard && topCard === card) {
+                topCard.color = card.color;
+            }
+        }
+        
+        if(gameState.pendingDraw > 0 && card.isPenaltyCard()) {
+            // 先处理逆转效果（改变方向）
+            if(card.type === 'reverseDraw4') {
+                gameState.direction *= -1;
+                addLog(`🔁 ${player.name} 用逆转+4回应，方向反转！`);
+            }
+            // 累加惩罚
+            gameState.pendingDraw += card.getPenaltyValue();
+            addLog(`${player.name} 用 ${card.getDisplay()} 回应惩罚！现在累积惩罚为 ${gameState.pendingDraw} 张`);
+            // 移动到反转后的下家
+            gameState.currentPlayerIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 1);
+            addLog(`惩罚传递给 ${gameState.players[gameState.currentPlayerIdx].name}`);
+            
+            if(player.hand.length === 0) {
+                gameState.gameOver = true;
+                gameState.winner = player;
+                addLog(`🎉 ${player.name} 出完所有手牌获胜！`);
+                render();
+                return;
+            }
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.waitingForColor) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+        
+        if(gameState.pendingDraw > 0 && !card.isPenaltyCard()) {
+            await executePenaltyDraw(playerIdx, gameState.pendingDraw);
+            gameState.pendingDraw = 0;
+            advanceTurn();
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.waitingForColor) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+        
+        gameState.pendingDraw = 0;
+        
+        if(card.type === 'skip') {
+            addLog(`${player.name} 打出跳过，下家被跳过`);
+            gameState.skipNextPlayer = true;
+        }
+        else if(card.type === 'reverse') {
+            gameState.direction *= -1;
+            addLog(`${player.name} 打出反转，方向改变`);
+        }
+        else if(card.isPenaltyCard()) {
+            if(card.type === 'reverseDraw4') {
+                gameState.direction *= -1;
+                addLog(`🔁 ${player.name} 打出逆转+4，方向反转，惩罚${card.getPenaltyValue()}张`);
+            } else {
+                addLog(`${player.name} 打出 ${card.getDisplay()}，累积惩罚 ${card.getPenaltyValue()} 张`);
+            }
+            gameState.pendingDraw = card.getPenaltyValue();
+            gameState.currentPlayerIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 1);
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.waitingForColor) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+        else if(card.type === 'colorRoulette') {
+            let targetIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 1);
+            if(gameState.players[targetIdx] && !gameState.players[targetIdx].eliminated) {
+                addLog(`${player.name} 对 ${gameState.players[targetIdx].name} 使用了颜色轮盘！`);
+                await executeColorRoulette(targetIdx);
+            }
+        }
+        else if(card.isDiscardAll()) {
+            let targetColor = card.color;  // 颜色应该是红/黄/蓝/绿
+            let toDiscard = player.hand.filter(c => c.color === targetColor);
+            for(let c of toDiscard) { gameState.discardPile.push(c); player.hand = player.hand.filter(h=>h!==c); }
+            addLog(`${player.name} 弃掉所有${COLOR_NAMES[targetColor]}牌，共${toDiscard.length}张`);
+            // ★ 同色全弃牌打出后，弃牌堆顶的颜色就是 targetColor，不需要额外修改
+        }
+        else if(card.isSkipEveryone()) {
+            addLog(`${player.name} 打出${COLOR_NAMES[card.color]}色全员跳过！其他所有玩家跳过，${player.name}继续行动！`);
+        }
+        else if(card.type === 'number' && card.value === 0) {
+	    if(player.hand.length === 0) {
+                gameState.gameOver = true;
+                gameState.winner = player;
+                addLog(`🎉 ${player.name} 打出0号牌，手牌清空获胜！`);
+                render();
+                return;
+            }
+            addLog(`🔥 0号牌: 全体手牌按当前方向传递给下家！`);
+            let handList = gameState.players.map(p => p.eliminated ? [] : [...p.hand]);
+            for(let i=0;i<4;i++) {
+                if(!gameState.players[i].eliminated) {
+                    // 找到上家（反向一步）
+                    let fromIndex = i;
+                    for(let step=0; step<1; step++) {
+                        fromIndex = (fromIndex - gameState.direction + 4) % 4;
+                        while(gameState.players[fromIndex].eliminated) fromIndex = (fromIndex - gameState.direction + 4) % 4;
+                    }
+                    gameState.players[i].hand = handList[fromIndex];
+                }
+            }
+        }
+        else if(card.type === 'number' && card.value === 7) {
+	    if(player.hand.length === 0) {
+                gameState.gameOver = true;
+                gameState.winner = player;
+                addLog(`🎉 ${player.name} 打出7号牌，手牌清空获胜！`);
+                render();
+                return;
+            }
+            addLog(`✨ 7号牌: 交换手牌`);
+            if(playerIdx === 0) {
+                let targetIdx = await showExchangePicker(playerIdx);
+                if(targetIdx !== null && targetIdx !== undefined && !gameState.players[targetIdx].eliminated) {
+                    let temp = player.hand;
+                    player.hand = gameState.players[targetIdx].hand;
+                    gameState.players[targetIdx].hand = temp;
+                    addLog(`${player.name} 与 ${gameState.players[targetIdx].name} 交换手牌!`);
+                } else {
+                    let victims = gameState.players.filter((p,idx) => !p.eliminated && idx !== playerIdx);
+                    if(victims.length > 0) {
+                        let target = victims[Math.floor(Math.random()*victims.length)];
+                        let temp = player.hand;
+                        player.hand = target.hand;
+                        target.hand = temp;
+                        addLog(`${player.name} 随机与 ${target.name} 交换手牌`);
+                    }
+                }
+            } else {
+                let victims = gameState.players.filter((p,idx) => !p.eliminated && idx !== playerIdx);
+                if(victims.length > 0) {
+                    let target = victims[Math.floor(Math.random()*victims.length)];
+                    let temp = player.hand;
+                    player.hand = target.hand;
+                    target.hand = temp;
+                    addLog(`${player.name} 与 ${target.name} 交换手牌`);
+                }
+            }
+        }
+        
+        // ★ 胜利检查放在效果执行之后
+        if(player.hand.length === 0 && !gameState.gameOver) {
+            // 万能牌不能作为最后一张
+            if(card.isWild() || card.type === 'colorRoulette') {
+                addLog(`⚠️ 最后一张是万能牌，不能直接胜利！再抽一张`);
+                if(gameState.deck.length===0) reshuffleDiscard();
+                player.hand.push(gameState.deck.pop());
+                render();
+            } else {
+                gameState.gameOver = true;
+                gameState.winner = player;
+                addLog(`🎉 ${player.name} 出完所有手牌获胜！`);
+                render();
+                return;
+            }
+        }
+        
+        if(player.hand.length >= 25 && !player.eliminated) await eliminatePlayer(player);
+        if(gameState.gameOver) return;
+        
+        gameState.waitingForColor = false;
+        
+        if(!card.isSkipEveryone()) {
+            advanceTurn();
+        }
+        
+        render();
+        
+        for(let i=1; i<=3; i++) {
+            let ai = gameState.players[i];
+            if(ai.hand.length === 1 && !ai.unoCalled && !ai.eliminated) {
+                ai.unoCalled = true;
+                addLog(`🤖 ${ai.name} 喊了 UNO！`);
+            }
+        }
+        
+        if(playerIdx === 0 && player.hand.length === 1 && !gameState.gameOver && !player.unoCalled) {
+            pendingUnoCheck = true;
+
+            if(unoTimeout) clearTimeout(unoTimeout);
+            unoTimeout = setTimeout(() => {
+                if(pendingUnoCheck && !player.unoCalled && player.hand.length === 1 && !gameState.gameOver) {
+                    addLog(`⚠️ 你没喊UNO！罚抽2张牌`);
+                    for(let i=0;i<2;i++) { if(gameState.deck.length===0) reshuffleDiscard(); player.hand.push(gameState.deck.pop()); }
+                    pendingUnoCheck = false;
+                    render();
+                }
+                unoTimeout = null;
+            }, 2000);
+        }
+        
+        if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.players[gameState.currentPlayerIdx].eliminated && !gameState.waitingForColor) {
+            setTimeout(()=> aiTurn(), 1000);
+        }
+    }
+    
+    async function aiDrawAndEndTurn(aiIdx) {
+        if(gameState.pendingDraw > 0) {
+            addLog(`${gameState.players[aiIdx].name} 无法回应 ${gameState.pendingDraw} 张惩罚，开始抽牌`);
+            await executePenaltyDraw(aiIdx, gameState.pendingDraw);
+            gameState.pendingDraw = 0;
+            advanceTurn();
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.waitingForColor) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+        if(gameState.deck.length===0) reshuffleDiscard();
+        let drawn = gameState.deck.pop();
+        gameState.players[aiIdx].hand.push(drawn);
+        addLog(`${gameState.players[aiIdx].name} 主动抽了一张牌`);
+        if(gameState.players[aiIdx].hand.length >= 25) await eliminatePlayer(gameState.players[aiIdx]);
+        advanceTurn();
+        render();
+        if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !gameState.waitingForColor) setTimeout(()=> aiTurn(), 1000);
+    }
+    
+    // AI智能选牌函数（根据难度）
+    function getBestPlayableCard(hand, topCard, pendingDraw, playerHandCount, currentPlayerIdx) {
+        let playableCards = hand.filter(c => isCardPlayable(c, topCard, pendingDraw));
+        if(playableCards.length === 0) return null;
+        
+        let difficulty = gameState.aiDifficulty;
+        
+        // ========== 简单难度：随机出牌 ==========
+        if(difficulty === 'easy') {
+            let randomIndex = Math.floor(Math.random() * playableCards.length);
+            return playableCards[randomIndex];
+        }
+        
+        // ========== 中等难度：简化版策略 ==========
+        if(difficulty === 'medium') {
+            let scoredCards = playableCards.map(card => {
+                let score = 0;
+                
+                // 惩罚牌优先
+                if(card.isPenaltyCard()) {
+                    score += 80 + card.getPenaltyValue() * 5;
+                }
+                // 跳过/反转
+                if(card.type === 'skip' || card.type === 'reverse') score += 40;
+                // 万能牌
+                if(card.isWild()) score += 20;
+                // 数字牌
+                if(card.type === 'number') score += card.value;
+                
+                return { card, score };
+            });
+            scoredCards.sort((a, b) => b.score - a.score);
+            return scoredCards[0].card;
+        }
+        
+        // ========== 困难难度：完整战术策略 ==========
+        // 收集其他玩家信息
+        let otherPlayers = [];
+        let minHandCount = 99;
+        for(let i=1; i<=3; i++) {
+            if(gameState.players[i] && !gameState.players[i].eliminated && i !== currentPlayerIdx) {
+                let cnt = gameState.players[i].hand.length;
+                otherPlayers.push({ idx: i, handCount: cnt });
+                if(cnt < minHandCount) minHandCount = cnt;
+            }
+        }
+        otherPlayers.sort((a, b) => a.handCount - b.handCount);
+        
+        let prevPlayerIdx = (currentPlayerIdx - gameState.direction + 4) % 4;
+        let prevPlayerHandCount = gameState.players[prevPlayerIdx]?.hand.length || 0;
+        
+        let scoredCards = playableCards.map(card => {
+            let score = 0;
+            
+            // 1. 惩罚牌（根据下家手牌数）
+            if(card.isPenaltyCard()) {
+                let penaltyValue = card.getPenaltyValue();
+                let nextPlayerIdx = getNextAlivePlayerIndex(gameState.currentPlayerIdx, 1);
+                let nextPlayerHandCount = gameState.players[nextPlayerIdx]?.hand.length || 0;
+                
+                let baseScore = 80 + penaltyValue * 8;
+                if(nextPlayerHandCount <= 2) baseScore += 300;
+                else if(nextPlayerHandCount <= 4) baseScore += 150;
+                else if(nextPlayerHandCount <= 7) baseScore += 60;
+                else if(nextPlayerHandCount >= 15) baseScore -= 30;
+                
+                score += baseScore;
+                if(pendingDraw > 0 && penaltyValue >= pendingDraw) score += 200;
+            }
+            
+            // 2. 跳过牌
+            if(card.type === 'skip') {
+                score += 80;
+                if(minHandCount <= 2) score += 50;
+            }
+            
+            // 3. 反转牌
+            if(card.type === 'reverse') {
+                score += 70;
+                if(playerHandCount <= 3) score += 30;
+            }
+            
+            // 4. 0号牌
+            if(card.type === 'number' && card.value === 0) {
+                if(playerHandCount <= 3) score -= 200;
+                else if(minHandCount <= 2) score += 150;
+                else if(playerHandCount >= 10) score += 100;
+                else if(prevPlayerHandCount <= 3) score += 80;
+                else score += 20;
+            }
+            
+                        // 5. 7号牌
+            if(card.type === 'number' && card.value === 7) {
+                let targetMinHand = otherPlayers[0]?.handCount || 99;
+                let targetMaxHand = otherPlayers[otherPlayers.length-1]?.handCount || 0;
+                
+                // 自己快赢了（手牌≤3）→ 绝对不换，扣大分
+                if(playerHandCount <= 3) {
+                    score -= 300;
+                }
+                // 对手有手牌≤2的（快赢了）→ 必换！抢他胜利
+                else if(targetMinHand <= 2) {
+                    score += 400;
+                }
+                // 对手手牌比自己少很多（少5张以上）→ 换，赚了
+                else if(targetMinHand < playerHandCount - 5) {
+                    score += 150;
+                }
+                // 对手手牌比自己少一点 → 可以考虑
+                else if(targetMinHand < playerHandCount) {
+                    score += 50;
+                }
+                // 对手手牌比自己多 → 不换
+                else if(targetMinHand > playerHandCount) {
+                    score -= 100;
+                }
+            }
+            // 6. 万能牌
+            if(card.isWild() && !card.isPenaltyCard() && card.type !== 'colorRoulette') {
+                let uniqueColors = new Set();
+                for(let c of hand) {
+                    if(c.color !== 'wild') uniqueColors.add(c.color);
+                }
+                if(uniqueColors.size >= 3) score += 50;
+                else if(uniqueColors.size <= 1) score -= 40;
+                else score += 30;
+            }
+            
+            // 7. 同色全弃
+            if(card.isDiscardAll()) {
+                let sameColorCount = hand.filter(c => c.color === card.color).length;
+                score += sameColorCount * 15;
+                if(sameColorCount >= 3) score += 30;
+            }
+            
+            // 8. 颜色轮盘
+            if(card.type === 'colorRoulette') {
+                let maxHandCount = 0;
+                for(let i=1; i<=3; i++) {
+                    if(gameState.players[i] && !gameState.players[i].eliminated) {
+                        maxHandCount = Math.max(maxHandCount, gameState.players[i].hand.length);
+                    }
+                }
+                if(maxHandCount >= 10) score += 80;
+                else if(maxHandCount >= 5) score += 40;
+                else score += 15;
+            }
+            
+            // 9. 全员跳过
+            if(card.isSkipEveryone()) {
+                score += 60;
+                if(playerHandCount <= 3) score += 40;
+            }
+            
+            // 10. 数字牌
+            if(card.type === 'number') {
+                score += card.value;
+            }
+            
+            return { card, score };
+        });
+        
+        scoredCards.sort((a, b) => b.score - a.score);
+        return scoredCards[0].card;
+    }
+    
+    async function aiTurn() {
+        if(gameState.gameOver || isAIPlaying || gameState.waitingForColor) return;
+        isAIPlaying = true;
+        await new Promise(r => setTimeout(r, 800));
+        
+        if(gameState.gameOver || gameState.currentPlayerIdx === 0 || gameState.players[gameState.currentPlayerIdx].eliminated) { 
+            isAIPlaying = false; 
+            return; 
+        }
+        
+        let idx = gameState.currentPlayerIdx;
+        let player = gameState.players[idx];
+        let hand = player.hand;
+        let top = gameState.discardPile[gameState.discardPile.length-1];
+        
+        // 使用智能选牌
+        let bestCard = getBestPlayableCard(hand, top, gameState.pendingDraw, hand.length, idx);
+        let playableIdx = bestCard ? hand.findIndex(c => c === bestCard) : -1;
+        
+        if(playableIdx !== -1) {
+            await playCard(idx, playableIdx);
+        } else {
+            await aiDrawAndEndTurn(idx);
+        }
+        isAIPlaying = false;
+    }
+    function reshuffleDiscard() {
+        if(gameState.discardPile.length<=1) return;
+        let top = gameState.discardPile.pop();
+        
+        // ★ 重置弃牌堆中所有万能牌的颜色为 'wild'
+        for(let card of gameState.discardPile) {
+            if(card.isWild()) {
+                card.color = 'wild';
+            }
+        }
+        
+        gameState.deck = [...gameState.discardPile, ...gameState.deck];
+        gameState.discardPile = [top];
+        for(let i=gameState.deck.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [gameState.deck[i],gameState.deck[j]]=[gameState.deck[j],gameState.deck[i]]; }
+        addLog("重新洗牌");
+    }
+    async function playerDraw() {
+        // 轮盘抽牌模式：最高优先级，不检查回合归属
+        if(gameState.rouletteDrawing) {
+            if(gameState.deck.length===0) reshuffleDiscard();
+            let drawn = gameState.deck.pop();
+            gameState.players[0].hand.push(drawn);
+            addLog(`🎲 你抽到了: ${drawn.getDisplay()} (${drawn.getColorName()})`);
+            
+            let isTargetColor = (drawn.color === gameState.rouletteTargetColor);
+            
+            // 检查手牌是否超标
+            if(gameState.players[0].hand.length >= 25) {
+                addLog(`⚠️ 你的手牌已达${gameState.players[0].hand.length}张，被淘汰！`);
+                await eliminatePlayer(gameState.players[0]);
+                gameState.rouletteDrawing = false;
+                if(gameState.rouletteResolve) gameState.rouletteResolve();
+                gameState.rouletteResolve = null;
+                const drawBtn = document.getElementById('drawPileBtn');
+                drawBtn.onclick = playerDraw;
+                drawBtn.innerHTML = '🃟<br>抽牌堆<div style="font-size:0.7rem;">点击抽1张<br>并结束回合</div><div id="deckCount" style="font-size:1rem;">' + gameState.deck.length + '</div>';
+                drawBtn.style.animation = "pulse 1.5s infinite";
+                render();
+                return;
+            }
+            
+            render();
+            
+            // 只有颜色匹配且是普通数字牌才能停止
+            if(drawn.color === gameState.rouletteTargetColor && drawn.type === 'number') {
+                addLog(`✅ 抽到了${COLOR_NAMES[gameState.rouletteTargetColor]}色的数字牌${drawn.value}！轮盘结束`);
+                gameState.rouletteDrawing = false;
+                if(gameState.rouletteResolve) gameState.rouletteResolve();
+                gameState.rouletteResolve = null;
+                const drawBtn = document.getElementById('drawPileBtn');
+                drawBtn.onclick = playerDraw;
+                drawBtn.innerHTML = '🃟<br>抽牌堆<div style="font-size:0.7rem;">点击抽1张<br>并结束回合</div><div id="deckCount" style="font-size:1rem;">' + gameState.deck.length + '</div>';
+                drawBtn.style.animation = "pulse 1.5s infinite";
+                // 轮盘结束后轮到下家（不出牌）
+                advanceTurn();
+                render();
+                if(gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
+            } else {
+                addLog(`🎲 不是目标颜色数字牌，继续抽...`);
+                render();
+            }
+            return;
+        }
+        
+        // 正常抽牌检查
+        if(gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) return;
+        
+        if(gameState.pendingDraw > 0) {
+            addLog(`你选择放弃跟牌，开始抽取 ${gameState.pendingDraw} 张惩罚牌`);
+            await executePenaltyDraw(0, gameState.pendingDraw);
+            gameState.pendingDraw = 0;
+            advanceTurn();
+            render();
+            if(gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+        
+        // 正常抽牌
+        if(gameState.deck.length===0) reshuffleDiscard();
+        let card = gameState.deck.pop();
+        gameState.players[0].hand.push(card);
+        addLog(`你主动抽了一张牌: ${card.getDisplay()}`);
+        
+        let top = gameState.discardPile[gameState.discardPile.length-1];
+        if(isCardPlayable(card, top, gameState.pendingDraw) && !card.isWild()) {
+            // 抽到了可出的牌，弹窗选择
+            waitingForDrawChoice = true;
+            drawnCardTemp = card;
+            drawnCardIndexTemp = gameState.players[0].hand.length - 1;
+            
+            const modal = document.getElementById('drawChoiceModal');
+            const cardInfo = document.getElementById('drawnCardInfo');
+            cardInfo.innerHTML = `${card.getDisplay()} (${card.getColorName()})`;
+            modal.style.display = 'flex';
+	    const drawBtn = document.getElementById('drawPileBtn');
+            drawBtn.style.pointerEvents = 'none';
+            render();  // 刷新显示
+            return;
+        } else {
+            addLog(`抽到的牌无法打出，回合结束`);
+            selectedCardIndex = -1;
+            advanceTurn();
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
+            return;
+        }
+    }
+    // 手牌排序函数
+    function sortPlayerHand() {
+        if(!gameState.players[0] || gameState.players[0].eliminated) return;
+        
+        const hand = gameState.players[0].hand;
+        const colorSequence = ['red', 'yellow', 'blue', 'green', 'wild'];
+        
+        hand.sort((a, b) => {
+            let aColorIdx = colorSequence.indexOf(a.color);
+            let bColorIdx = colorSequence.indexOf(b.color);
+            if(aColorIdx === -1) aColorIdx = 4;
+            if(bColorIdx === -1) bColorIdx = 4;
+            if(aColorIdx !== bColorIdx) return aColorIdx - bColorIdx;
+            
+            // 同颜色按类型排序...
+            const typeOrder = { 'number': 0, 'skip': 1, 'reverse': 2, 'draw2': 3, 
+                                'wild': 4, 'draw4': 5, 'draw6': 6, 'draw10': 7, 
+                                'reverseDraw4': 8, 'colorRoulette': 9,
+                                'discardAllRed': 10, 'discardAllBlue': 11, 'discardAllGreen': 12, 'discardAllYellow': 13,
+                                'skipAllRed': 14, 'skipAllBlue': 15, 'skipAllGreen': 16, 'skipAllYellow': 17 };
+            let aType = typeOrder[a.type] ?? 99;
+            let bType = typeOrder[b.type] ?? 99;
+            if(aType !== bType) return aType - bType;
+            
+            if(a.type === 'number' && b.type === 'number') return a.value - b.value;
+            return 0;
+        });
+        
+        render();
+    }
+    function initGame() {
+        if(unoTimeout) clearTimeout(unoTimeout);
+        unoTimeout = null;
+        pendingUnoCheck = false;
+        isAIPlaying = false;
+        
+        if(gameState.rouletteResolve) {
+            gameState.rouletteResolve();
+            gameState.rouletteResolve = null;
+        }
+        gameState.rouletteDrawing = false;
+        gameState.rouletteTargetColor = null;
+        
+        let deck = buildDeck();
+        let players = [
+            { name:"👤 你", hand:[], eliminated:false, unoCalled:false },
+            { name:"路飞", hand:[], eliminated:false, unoCalled:false },
+            { name:"娜美", hand:[], eliminated:false, unoCalled:false },
+            { name:"索隆", hand:[], eliminated:false, unoCalled:false }
+        ];
+        for(let p of players) for(let i=0;i<7;i++) p.hand.push(deck.pop());
+        
+        // 随机选择起始玩家
+        let startPlayer = Math.floor(Math.random() * 4);
+        
+        // ★ 弃牌堆为空，没有首张牌
+        gameState = {
+    players, deck, discardPile: [], currentPlayerIdx: startPlayer, direction: 1,
+    pendingDraw: 0, log: [], gameOver: false, winner: null, waitingForColor: false, skipNextPlayer: false,
+    rouletteDrawing: false, rouletteTargetColor: null, rouletteResolve: null,
+    aiDifficulty: document.getElementById('difficultySelect').value
+};
+        
+        let startPlayerName = gameState.players[startPlayer].name;
+        addLog(`🎲 游戏开始！随机起始玩家：${startPlayerName}`);
+        addLog(`顺序：你 → 路飞 → 娜美 → 索隆 → 你（顺时针）`);
+        render();
+        
+        if(!gameState.gameOver && gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
+    }
+        // 抽牌选择：打出
+    document.getElementById('playDrawnBtn').onclick = () => {
+        if(waitingForDrawChoice && drawnCardIndexTemp !== -1) {
+            const modal = document.getElementById('drawChoiceModal');
+            modal.style.display = 'none';
+	    const drawBtn = document.getElementById('drawPileBtn');
+            drawBtn.style.pointerEvents = 'auto';
+            waitingForDrawChoice = false;
+            // 自动选中刚抽的牌并打出
+            selectedCardIndex = drawnCardIndexTemp;
+            playCard(0, drawnCardIndexTemp);
+            selectedCardIndex = -1;
+            drawnCardTemp = null;
+            drawnCardIndexTemp = -1;
+        }
+    };
+    
+    // 抽牌选择：保留（结束回合）
+    document.getElementById('keepDrawnBtn').onclick = () => {
+        if(waitingForDrawChoice) {
+            const modal = document.getElementById('drawChoiceModal');
+            modal.style.display = 'none';
+	    const drawBtn = document.getElementById('drawPileBtn');
+            drawBtn.style.pointerEvents = 'auto';
+            waitingForDrawChoice = false;
+            addLog(`你选择保留 ${drawnCardTemp.getDisplay()}，回合结束`);
+            drawnCardTemp = null;
+            drawnCardIndexTemp = -1;
+            selectedCardIndex = -1;
+            advanceTurn();
+            render();
+            if(!gameState.gameOver && gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
+        }
+    };
+    document.getElementById('playSelectedBtn').onclick = () => {
+        if(selectedCardIndex !== -1 && gameState.currentPlayerIdx === 0 && !gameState.gameOver && !gameState.waitingForColor) {
+            playCard(0, selectedCardIndex);
+            selectedCardIndex = -1;  // 出牌后取消选中
+        }
+    };
+    document.getElementById('difficultySelect').onchange = (e) => {
+        gameState.aiDifficulty = e.target.value;
+        addLog(`🤖 AI难度已切换为：${e.target.options[e.target.selectedIndex].text}`);
+    };
+    document.getElementById('sortHandBtn').onclick = () => {
+        if(!gameState.gameOver && !gameState.players[0].eliminated) {
+            sortPlayerHand();
+        } else {
+            alert("游戏未开始或已出局");
+        }
+    };    
+    document.getElementById('resetButton').onclick = () => {
+        if(unoTimeout) clearTimeout(unoTimeout);
+        unoTimeout = null;
+        isAIPlaying = false;
+        pendingUnoCheck = false;
+        initGame();
+    };
+    document.getElementById('unoButton').onclick = ()=>{
+        // 只要手牌只有1张且游戏未结束就可以喊UNO，不检查回合
+        if(!gameState.gameOver && gameState.players[0].hand.length === 1) {
+            // 如果已经喊过了，不能再喊
+            if(gameState.players[0].unoCalled) {
+                alert("你已经喊过UNO了！");
+                return;
+            }
+            gameState.players[0].unoCalled = true;
+            if(unoTimeout) clearTimeout(unoTimeout);
+            pendingUnoCheck = false;
+            addLog("你喊了 UNO！ ✅");
+        } else {
+            alert("只有在只剩一张手牌时才可以喊UNO");
+        }
+    };    document.getElementById('drawPileBtn').onclick = ()=>{ playerDraw(); };
+    initGame();
+</script>
+</body>
+</html>
