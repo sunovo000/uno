@@ -49,6 +49,9 @@
 </head>
 <body>
 <div class="game-container">
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+    <button id="settingsBtn" style="background:#333; color:white; font-size:1.2rem; padding:8px 15px; border-radius:40px;">⚙️ 设置</button>
+</div>
     <div class="ai-panel" id="aiPanel"></div>
     <div class="center-area">
         <div class="draw-pile" id="drawPileBtn">🃟<br>抽牌堆<div style="font-size:0.7rem;">点击抽1张<br>并结束回合</div><div id="deckCount" style="font-size:1rem;">0</div></div>
@@ -77,6 +80,44 @@
 </div>
 <div id="colorModal" class="modal"><div class="modal-content"><h3 id="colorModalTitle">🎨 选择颜色</h3><div><div class="color-option red" style="background:#e34234;" data-color="red">🔴 红色</div><div class="color-option blue" style="background:#3b7bc9;" data-color="blue">🔵 蓝色</div><div class="color-option green" style="background:#3da33d;" data-color="green">🟢 绿色</div><div class="color-option yellow" style="background:#f4c542; color:black;" data-color="yellow">🟡 黄色</div></div></div></div>
 <div id="exchangeModal" class="modal"><div class="modal-content"><h3>🤝 选择交换手牌的玩家</h3><div id="playerList"></div><button id="cancelExchange" style="background:#555; margin-top:15px;">随机</button></div></div>
+<!-- 设置弹窗 -->
+<div id="settingsModal" class="modal">
+    <div class="modal-content" style="min-width: 350px;">
+        <h3>⚙️ 游戏设置</h3>
+        <div style="text-align: left; margin: 20px 0;">
+            <label style="display: block; margin: 15px 0;">
+                <input type="checkbox" id="confirmPlaySetting" style="width: 18px; height: 18px; margin-right: 10px;">
+                <span style="font-size: 1.1rem;">出牌需要确认（两步模式）</span>
+            </label>
+            
+            <label style="display: block; margin: 15px 0;">
+                <span style="font-size: 1.1rem;">🤖 AI数量：</span>
+                <select id="aiCountSetting" style="background:#333; color:white; padding: 8px 15px; border-radius: 20px; margin-left: 10px;">
+                    <option value="1">1个AI（共2人）</option>
+                    <option value="2" selected>2个AI（共3人）</option>
+                    <option value="3">3个AI（共4人）</option>
+                    <option value="4">4个AI（共5人）</option>
+                    <option value="5">5个AI（共6人）</option>
+                </select>
+            </label>
+            
+            <div style="margin: 15px 0;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <span style="font-size: 1.1rem;">✏️ AI名字自定义</span>
+                    <button id="resetAiNamesBtn" style="background:#555; padding: 5px 12px; font-size:0.8rem;">重置默认</button>
+                </div>
+                <div id="aiNamesList" style="background: #2c2c2c; border-radius: 20px; padding: 12px;">
+                    <!-- 动态生成名字输入框 -->
+                </div>
+                <p style="font-size:0.7rem; color:#aaa; margin-top:8px;">※ 限10个字符，只能中英文</p>
+            </div>
+        </div>
+        <div>
+            <button id="saveSettingsBtn" style="background:#4caf50;">保存并重启</button>
+            <button id="closeSettingsBtn" style="background:#555;">取消</button>
+        </div>
+    </div>
+</div>
 <div id="drawChoiceModal" class="modal">
     <div class="modal-content">
         <h3>✨ 抽到了可出的牌</h3>
@@ -98,6 +139,8 @@
     let waitingForDrawChoice = false;  // 是否正在等待抽牌选择
     let drawnCardTemp = null;          // 临时存储抽到的牌
     let drawnCardIndexTemp = -1;       // 临时存储抽到的牌索引
+    let confirmPlayEnabled = false;  // 是否启用两步确认模式
+    let customAiNames = ["路飞", "娜美", "索隆", "山治", "乌索普"];  // 默认AI名字池（5个）
     const PENALTY_VALUES = { 'draw2': 2, 'draw4': 4, 'draw6': 6, 'draw10': 10, 'reverseDraw4': 4 };
     const PENALTY_TYPES = ['draw2', 'draw4', 'draw6', 'draw10', 'reverseDraw4'];
     
@@ -173,7 +216,7 @@
         if(aliveCount <= 1) return idx;
         for(let i = 0; i < steps; i++) {
             do {
-                idx = (idx + gameState.direction + 4) % 4;
+                idx = (idx + gameState.direction + gameState.players.length) % gameState.players.length;
             } while(gameState.players[idx].eliminated);
         }
         return idx;
@@ -224,7 +267,7 @@
     function renderAIPlayers() {
         const panel = document.getElementById('aiPanel');
         panel.innerHTML = '';
-        for(let i=1;i<=3;i++) {
+        for(let i=1;i<gameState.players.length;i++) {
             const p = gameState.players[i];
             if(p.eliminated) { panel.innerHTML += `<div class="ai-card"><div class="ai-name">🤖 ${p.name} 💀出局</div><div class="ai-hand-count">0</div></div>`; continue; }
             const activeClass = (!gameState.gameOver && gameState.currentPlayerIdx === i) ? 'active-turn' : '';
@@ -235,14 +278,20 @@
     
     function renderPlayerHand() {
         const container = document.getElementById('playerHandDiv');
-        if(!gameState.players[0] || gameState.players[0].eliminated) { container.innerHTML = '<div style="color:white;">你已出局，点击新对局</div>'; return; }
+        if(!gameState.players[0] || gameState.players[0].eliminated) { 
+            container.innerHTML = '<div style="color:white;">你已出局，点击新对局</div>'; 
+            return; 
+        }
         const hand = gameState.players[0].hand;
         container.innerHTML = '';
+        
         hand.forEach((card, idx) => {
             const canPlay = isCardPlayable(card, gameState.discardPile[gameState.discardPile.length-1], gameState.pendingDraw);
             const div = document.createElement('div');
             div.className = `card ${card.isWild() ? 'wild' : card.color}`;
-            if(!canPlay || gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) div.classList.add('disabled');
+            if(!canPlay || gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) {
+                div.classList.add('disabled');
+            }
             
             // 高亮选中的牌
             if(selectedCardIndex === idx && !div.classList.contains('disabled')) {
@@ -253,11 +302,17 @@
             div.innerHTML = `<div class="card-symbol">${card.getDisplay()}</div><div class="card-sub">${card.getColorName()}</div>`;
             div.onclick = () => {
                 if(!canPlay || gameState.gameOver || gameState.currentPlayerIdx !== 0 || gameState.players[0].eliminated || gameState.waitingForColor) return;
-                // 点击已选中的牌 → 取消选中；否则 → 选中新牌
-                if(selectedCardIndex === idx) {
-                    selectedCardIndex = -1;
+                
+                // 如果启用确认模式
+                if(confirmPlayEnabled) {
+                    if(selectedCardIndex === idx) {
+                        playCard(0, idx);
+                        selectedCardIndex = -1;
+                    } else {
+                        selectedCardIndex = idx;
+                    }
                 } else {
-                    selectedCardIndex = idx;
+                    playCard(0, idx);
                 }
                 renderPlayerHand();
             };
@@ -573,13 +628,13 @@
             }
             addLog(`🔥 0号牌: 全体手牌按当前方向传递给下家！`);
             let handList = gameState.players.map(p => p.eliminated ? [] : [...p.hand]);
-            for(let i=0;i<4;i++) {
+            for(let i=0;i<gameState.players.length;i++) {
                 if(!gameState.players[i].eliminated) {
                     // 找到上家（反向一步）
                     let fromIndex = i;
                     for(let step=0; step<1; step++) {
-                        fromIndex = (fromIndex - gameState.direction + 4) % 4;
-                        while(gameState.players[fromIndex].eliminated) fromIndex = (fromIndex - gameState.direction + 4) % 4;
+                        fromIndex = (fromIndex - gameState.direction + gameState.players.length) % gameState.players.length;
+                        while(gameState.players[fromIndex].eliminated) fromIndex = (fromIndex - gameState.direction + gameState.players.length) % gameState.players.length;
                     }
                     gameState.players[i].hand = handList[fromIndex];
                 }
@@ -747,7 +802,7 @@
         }
         otherPlayers.sort((a, b) => a.handCount - b.handCount);
         
-        let prevPlayerIdx = (currentPlayerIdx - gameState.direction + 4) % 4;
+        let prevPlayerIdx = (currentPlayerIdx - gameState.direction + gameState.players.length) % gameState.players.length;
         let prevPlayerHandCount = gameState.players[prevPlayerIdx]?.hand.length || 0;
         
         let scoredCards = playableCards.map(card => {
@@ -1028,11 +1083,119 @@
         
         render();
     }
+    // 刷新AI名字输入框列表
+    function refreshAiNamesInputs() {
+        const container = document.getElementById('aiNamesList');
+        if(!container) return;
+        
+        let aiCount = parseInt(document.getElementById('aiCountSetting').value);
+        let html = '';
+        for(let i = 0; i < aiCount; i++) {
+            let currentName = customAiNames[i] || `AI${i+1}`;
+            html += `
+                <div style="display: flex; align-items: center; margin: 8px 0; gap: 10px;">
+                    <span style="width: 40px; font-weight: bold;">AI${i+1}</span>
+                    <input type="text" id="aiNameInput_${i}" value="${currentName}" 
+                           maxlength="10" 
+                           pattern="[A-Za-z\u4e00-\u9fa5]+"
+                           style="flex:1; background:#3a3a3a; color:white; border:1px solid #555; border-radius:20px; padding:8px 12px;"
+                           placeholder="中文或英文">
+                    <span style="font-size:0.7rem; color:#888;">${currentName.length}/10</span>
+                </div>
+            `;
+        }
+        container.innerHTML = html;
+        
+        // 绑定输入验证事件
+        for(let i = 0; i < aiCount; i++) {
+            const input = document.getElementById(`aiNameInput_${i}`);
+            if(input) {
+                input.addEventListener('input', function(e) {
+                    // 只允许中文和英文
+                    this.value = this.value.replace(/[^A-Za-z\u4e00-\u9fa5]/g, '');
+                    if(this.value.length > 10) this.value = this.value.slice(0,10);
+                    const span = this.nextElementSibling;
+                    if(span) span.innerText = `${this.value.length}/10`;
+                });
+            }
+        }
+    }
+    // 设置弹窗
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const confirmPlaySetting = document.getElementById('confirmPlaySetting');
+    const aiCountSetting = document.getElementById('aiCountSetting');
+    const resetAiNamesBtn = document.getElementById('resetAiNamesBtn');
+    
+    // 打开设置弹窗
+    settingsBtn.onclick = () => {
+        confirmPlaySetting.checked = confirmPlayEnabled;
+        let currentAiCount = gameState.players.length - 1;
+        aiCountSetting.value = currentAiCount;
+        refreshAiNamesInputs();  // 刷新名字输入框
+        settingsModal.style.display = 'flex';
+    };
+    
+    // 关闭弹窗
+    closeSettingsBtn.onclick = () => {
+        settingsModal.style.display = 'none';
+    };
+    
+    // AI数量变化时刷新名字输入框
+    aiCountSetting.onchange = () => {
+        refreshAiNamesInputs();
+    };
+    
+    // 重置默认名字
+    resetAiNamesBtn.onclick = () => {
+        customAiNames = ["路飞", "娜美", "索隆", "山治", "乌索普"];
+        refreshAiNamesInputs();
+        addLog(`🔄 AI名字已重置为默认`);
+    };
+    
+    // 保存设置
+    saveSettingsBtn.onclick = () => {
+        // 先保存设置值
+        confirmPlayEnabled = confirmPlaySetting.checked;
+        
+        let aiCount = parseInt(aiCountSetting.value);
+        let newNames = [];
+        for(let i = 0; i < aiCount; i++) {
+            let input = document.getElementById(`aiNameInput_${i}`);
+            let name = input ? input.value.trim() : `AI${i+1}`;
+            if(name === "") name = `AI${i+1}`;
+            newNames.push(name);
+        }
+        customAiNames = newNames;
+        
+        // 先关闭弹窗
+        settingsModal.style.display = 'none';
+        
+        // 显示提示
+        addLog(`⚙️ 设置已保存：出牌确认模式 ${confirmPlayEnabled ? '开启' : '关闭'}，AI数量 ${aiCount}`);
+        
+        // 然后重启游戏
+        initGame();
+    };  // ← 这里只有一个闭合
+       
+    // 点击弹窗外关闭
+    window.onclick = (e) => {
+        if(e.target === settingsModal) settingsModal.style.display = 'none';
+        if(e.target === document.getElementById('drawChoiceModal')) {
+            document.getElementById('drawChoiceModal').style.display = 'none';
+            waitingForDrawChoice = false;
+            const drawBtn = document.getElementById('drawPileBtn');
+            drawBtn.style.pointerEvents = 'auto';
+        }
+    };
     function initGame() {
         if(unoTimeout) clearTimeout(unoTimeout);
         unoTimeout = null;
         pendingUnoCheck = false;
         isAIPlaying = false;
+        selectedCardIndex = -1;
         
         if(gameState.rouletteResolve) {
             gameState.rouletteResolve();
@@ -1042,33 +1205,48 @@
         gameState.rouletteTargetColor = null;
         
         let deck = buildDeck();
-        let players = [
-            { name:"👤 你", hand:[], eliminated:false, unoCalled:false },
-            { name:"路飞", hand:[], eliminated:false, unoCalled:false },
-            { name:"娜美", hand:[], eliminated:false, unoCalled:false },
-            { name:"索隆", hand:[], eliminated:false, unoCalled:false }
-        ];
-        for(let p of players) for(let i=0;i<7;i++) p.hand.push(deck.pop());
+        
+        // 获取AI数量设置
+        let aiCount = parseInt(document.getElementById('aiCountSetting').value);
+        
+        // 构建玩家数组
+        let players = [];
+        // 玩家0是你
+        players.push({ name:"👤 你", hand:[], eliminated:false, unoCalled:false });
+        
+        // 添加指定数量的AI（使用自定义名字）
+        for(let i = 0; i < aiCount; i++) {
+            let aiName = customAiNames[i] || `AI${i+1}`;
+            players.push({ name: aiName, hand:[], eliminated:false, unoCalled:false });
+        }
+        
+        // 发牌（每人7张）
+        for(let p of players) {
+            for(let i=0;i<7;i++) {
+                if(deck.length === 0) deck = buildDeck();
+                p.hand.push(deck.pop());
+            }
+        }
         
         // 随机选择起始玩家
-        let startPlayer = Math.floor(Math.random() * 4);
+        let startPlayer = Math.floor(Math.random() * players.length);
         
-        // ★ 弃牌堆为空，没有首张牌
+        // 初始化gameState
         gameState = {
-    players, deck, discardPile: [], currentPlayerIdx: startPlayer, direction: 1,
-    pendingDraw: 0, log: [], gameOver: false, winner: null, waitingForColor: false, skipNextPlayer: false,
-    rouletteDrawing: false, rouletteTargetColor: null, rouletteResolve: null,
-    aiDifficulty: document.getElementById('difficultySelect').value
-};
+            players, deck, discardPile: [], currentPlayerIdx: startPlayer, direction: 1,
+            pendingDraw: 0, log: [], gameOver: false, winner: null, waitingForColor: false, skipNextPlayer: false,
+            rouletteDrawing: false, rouletteTargetColor: null, rouletteResolve: null,
+            aiDifficulty: document.getElementById('difficultySelect').value
+        };
         
         let startPlayerName = gameState.players[startPlayer].name;
-        addLog(`🎲 游戏开始！随机起始玩家：${startPlayerName}`);
-        addLog(`顺序：你 → 路飞 → 娜美 → 索隆 → 你（顺时针）`);
+        addLog(`🎲 游戏开始！共${players.length}人，AI数量：${aiCount}`);
+        addLog(`随机起始玩家：${startPlayerName}`);
+        addLog(`顺序：${gameState.players.map(p=>p.name).join(' → ')} → ...`);
         render();
         
         if(!gameState.gameOver && gameState.currentPlayerIdx !== 0) setTimeout(()=> aiTurn(), 1000);
-    }
-        // 抽牌选择：打出
+    }        // 抽牌选择：打出
     document.getElementById('playDrawnBtn').onclick = () => {
         if(waitingForDrawChoice && drawnCardIndexTemp !== -1) {
             const modal = document.getElementById('drawChoiceModal');
