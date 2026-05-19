@@ -69,6 +69,7 @@
 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
     <h3 style="color:white;">👤 你的手牌</h3>
     <div>
+	<button id="refreshBtn" style="background:#2196f3; color:white;"> 刷新</button>
 	<button id="playSelectedBtn" style="background:#4caf50; color:white;">🎯 出牌</button>
         <button id="sortHandBtn" style="background:#4a6a8a;">🃟 理牌</button>
         <button id="unoButton" class="uno-btn">📣 喊 UNO！</button>
@@ -159,7 +160,7 @@
             if(this.type === 'draw4') return '+4🌈';
             if(this.type === 'draw6') return '+6💀';
             if(this.type === 'draw10') return '+10💀';
-            if(this.type === 'reverseDraw4') return '🔁+4';
+            if(this.type === 'reverseDraw4') return '逆+4';
             if(this.type === 'colorRoulette') return '🎨轮盘';
             if(this.type === 'discardAllRed') return '🔴同色全弃';
             if(this.type === 'discardAllBlue') return '🔵同色全弃';
@@ -922,11 +923,23 @@
     
     async function aiTurn() {
         if(gameState.gameOver || isAIPlaying || gameState.waitingForColor) return;
+        
+        // 设置超时保护，防止AI卡死
+        let timeoutId = setTimeout(() => {
+            if(isAIPlaying) {
+                addLog(`⚠️ AI超时保护，强制结束AI回合`);
+                isAIPlaying = false;
+                advanceTurn();
+                render();
+            }
+        }, 5000);
+        
         isAIPlaying = true;
         await new Promise(r => setTimeout(r, 800));
         
         if(gameState.gameOver || gameState.currentPlayerIdx === 0 || gameState.players[gameState.currentPlayerIdx].eliminated) { 
-            isAIPlaying = false; 
+            isAIPlaying = false;
+            clearTimeout(timeoutId);
             return; 
         }
         
@@ -935,7 +948,6 @@
         let hand = player.hand;
         let top = gameState.discardPile[gameState.discardPile.length-1];
         
-        // 使用智能选牌
         let bestCard = getBestPlayableCard(hand, top, gameState.pendingDraw, hand.length, idx);
         let playableIdx = bestCard ? hand.findIndex(c => c === bestCard) : -1;
         
@@ -944,10 +956,15 @@
         } else {
             await aiDrawAndEndTurn(idx);
         }
+        
         isAIPlaying = false;
+        clearTimeout(timeoutId);
     }
     function reshuffleDiscard() {
-        if(gameState.discardPile.length<=1) return;
+        if(gameState.discardPile.length <= 1) {
+            addLog(`⚠️ 无法洗牌：弃牌堆牌数不足`);
+            return;
+        }
         let top = gameState.discardPile.pop();
         
         // ★ 重置弃牌堆中所有万能牌的颜色为 'wild'
@@ -957,10 +974,14 @@
             }
         }
         
+        let shuffleCount = gameState.discardPile.length;
         gameState.deck = [...gameState.discardPile, ...gameState.deck];
         gameState.discardPile = [top];
-        for(let i=gameState.deck.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [gameState.deck[i],gameState.deck[j]]=[gameState.deck[j],gameState.deck[i]]; }
-        addLog("重新洗牌");
+        for(let i=gameState.deck.length-1;i>0;i--){ 
+            let j=Math.floor(Math.random()*(i+1)); 
+            [gameState.deck[i],gameState.deck[j]]=[gameState.deck[j],gameState.deck[i]]; 
+        }
+        addLog(`🃟 重新洗牌！将 ${shuffleCount} 张牌从弃牌堆洗入牌库`);
     }
     async function playerDraw() {
         // 轮盘抽牌模式：最高优先级，不检查回合归属
@@ -1190,6 +1211,37 @@
             drawBtn.style.pointerEvents = 'auto';
         }
     };
+    // 刷新按钮功能：修复卡死问题
+    function refreshGame() {
+        addLog(`🔄 执行刷新检查...`);
+        
+        // 1. 检查牌库是否为空，若是则洗牌
+        if(gameState.deck.length === 0 && gameState.discardPile.length > 1) {
+            addLog(`📦 牌库为空，重新洗牌`);
+            reshuffleDiscard();
+            render();
+        } else if(gameState.deck.length === 0) {
+            addLog(`⚠️ 牌库为空且弃牌堆不足，无法洗牌`);
+        } else {
+            addLog(`✅ 牌库正常，共 ${gameState.deck.length} 张牌`);
+        }
+        
+        // 2. 检查当前是否是AI回合且AI卡住
+        if(!gameState.gameOver && gameState.currentPlayerIdx !== 0 && !isAIPlaying && !gameState.waitingForColor) {
+            let currentPlayer = gameState.players[gameState.currentPlayerIdx];
+            addLog(`🤖 检测到 ${currentPlayer.name} 未出牌，强制触发AI行动`);
+            // 强制触发AI
+            setTimeout(() => aiTurn(), 500);
+        } else if(gameState.currentPlayerIdx === 0 && !gameState.gameOver && !gameState.waitingForColor) {
+            addLog(`✅ 当前是你的回合，请继续游戏`);
+        } else if(gameState.waitingForColor) {
+            addLog(`🌈 等待颜色选择，请完成选择`);
+        } else if(gameState.gameOver) {
+            addLog(`🏆 游戏已结束，请点击新一局`);
+        } else {
+            addLog(`✅ 游戏状态正常`);
+        }
+    }
     function initGame() {
         if(unoTimeout) clearTimeout(unoTimeout);
         unoTimeout = null;
@@ -1319,8 +1371,12 @@
         } else {
             alert("只有在只剩一张手牌时才可以喊UNO");
         }
-    };    document.getElementById('drawPileBtn').onclick = ()=>{ playerDraw(); };
-    initGame();
+    };    
+    document.getElementById('refreshBtn').onclick = () => {
+        refreshGame();
+    };
+    document.getElementById('drawPileBtn').onclick = ()=>{ playerDraw(); };
+        initGame();
 </script>
 </body>
 </html>
